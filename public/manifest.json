@@ -1,24 +1,30 @@
 {
-  "name": "Momentify Fleet Driver",
-  "short_name": "MF Driver",
-  "description": "Momentify Fleet GPS Tracker untuk Driver",
+  "name": "AKURME TRACK Driver",
+  "short_name": "Akurme Driver",
+  "description": "Aplikasi GPS driver AKURME TRACK",
   "start_url": "/hp",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#080c14",
-  "theme_color": "#00d4ff",
   "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#142752",
+  "lang": "id",
+  "categories": [
+    "navigation",
+    "utilities"
+  ],
   "icons": [
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' fill='%23080c14' rx='24'/><text x='96' y='130' text-anchor='middle' font-size='100'>🗺</text></svg>",
+      "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' fill='%23080c14' rx='60'/><text x='256' y='340' text-anchor='middle' font-size='280'>🗺</text></svg>",
+      "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any"
     }
-  ],
-  "categories": ["navigation", "utilities"],
-  "lang": "id"
+  ]
 }
