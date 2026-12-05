@@ -27,7 +27,7 @@ body{background:#F3F5F9;color:#111827;font-family:'Segoe UI',sans-serif;height:1
 .progress-wrap{height:6px;background:#E3E8F0;border-radius:3px;overflow:hidden}
 .progress-bar{height:100%;background:linear-gradient(90deg,#142752,#15803D);border-radius:3px;transition:width 1s ease}
 .status-msg{font-size:11px;color:#4B5563;text-align:center;margin-top:6px}
-</style>
+.sig{padding:8px 16px;font-size:12px;font-weight:600;text-align:center;flex-shrink:0}.sig.warn{background:#FFF7E6;color:#9A5B00;border-bottom:1px solid #F5D9A6}.sig.info{background:#EEF2FF;color:#142752;border-bottom:1px solid #D9E0F5}.sig.off{background:#FEF2F2;color:#B42318;border-bottom:1px solid #FECACA}</style>
 </head>
 <body>
 
@@ -50,6 +50,7 @@ body{background:#F3F5F9;color:#111827;font-family:'Segoe UI',sans-serif;height:1
   </div>
 </div>
 
+<div id="sigBanner" class="sig" style="display:none"></div>
 <div id="map"></div>
 
 <div class="bottom">
@@ -86,6 +87,8 @@ fetch(SERVER+'/api/public/trip/'+code)
       }).addTo(map).bindPopup('<b>Titik tujuan: '+esc(trip.destination)+'</b>');
     }
     if (data.driver) updateBus(data.driver, trip);
+    setSignal(data.driverState, data.driver);
+    if (trip.status==='arrived') { arrived=true; setSignal(); }
   });
 
 var socket = io(SERVER,{transports:['websocket','polling']});
@@ -126,6 +129,29 @@ function updateBus(d, trip) {
     else { map.setView([lat,lng],14); }
   } else { busMarker.setLatLng([lat,lng]); }
 }
+
+// ══ Label sinyal GPS terputus & status tiba ══
+var sigState='none', netOff=false, arrived=false, lastPos=null, ready=false;
+function lockArrived(){ document.getElementById('statusMsg').textContent='Perjalanan selesai. Armada telah tiba di lokasi.'; document.getElementById('progressBar').style.width='100%'; document.getElementById('etaNum').textContent='0'; }
+function setSignal(state, pos){
+  if (state) { sigState=state; ready=true; }
+  if (pos) lastPos=pos;
+  if (!ready && !netOff) return;
+  var el=document.getElementById('sigBanner'), sm=document.getElementById('statusMsg');
+  if (busMarker && busMarker.setOpacity) busMarker.setOpacity(sigState==='stale'?0.5:1);
+  if (arrived) { el.style.display='none'; lockArrived(); return; }
+  var cls='', txt='';
+  if (netOff) { cls='off'; txt='Koneksi internet Anda terputus. Mencoba menyambung kembali...'; }
+  else if (sigState==='stale') { cls='warn'; txt='Sinyal GPS armada terputus. Menampilkan posisi terakhir'+(lastPos&&lastPos.timestamp?' pukul '+new Date(lastPos.timestamp).toLocaleTimeString('id-ID'):'')+'.'; }
+  else if (sigState==='none') { cls='info'; txt='Menunggu sinyal GPS armada...'; }
+  if (txt) { el.className='sig '+cls; el.textContent=txt; el.style.display='block'; } else { el.style.display='none'; }
+  if (!netOff && sigState==='stale') sm.textContent='Menunggu sinyal GPS armada kembali...';
+}
+socket.on('public-gps', function(d){ if (d.tripCode===code) setSignal(d.state||'live', d); });
+socket.on('public-state', function(d){ if (d.tripCode===code) setSignal(d.state); });
+socket.on('trip-arrived', function(d){ if (d.code!==code) return; arrived=true; setSignal(); });
+socket.on('disconnect', function(){ netOff=true; setSignal(); });
+socket.on('connect', function(){ netOff=false; setSignal(); });
 </script>
 </body>
 </html>

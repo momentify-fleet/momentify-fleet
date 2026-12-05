@@ -140,7 +140,7 @@ header{height:58px;background:#fff;box-shadow:0 1px 3px rgba(17,24,39,.08);borde
 .pill-active{background:rgba(201,162,39,0.1);color:var(--wn);border:1px solid rgba(201,162,39,0.2);padding:2px 7px;border-radius:10px;font-size:9px;font-weight:700}
 .new-trip input{width:100%;background:#FFFFFF;border:1px solid var(--b);border-radius:6px;padding:7px 10px;color:var(--tx);font-size:11px;font-family:inherit;margin-bottom:6px;outline:none}
 .new-trip input:focus{border-color:var(--ac)}
-.link-box{width:100%;margin:6px 0;padding:7px 8px;font-size:11px;font-family:Consolas,monospace;color:var(--tx);background:var(--s2);border:1px solid var(--b);border-radius:6px}</style>
+.link-box{width:100%;margin:6px 0;padding:7px 8px;font-size:11px;font-family:Consolas,monospace;color:var(--tx);background:var(--s2);border:1px solid var(--b);border-radius:6px}.chip{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px}.chip.ok{background:rgba(21,128,61,.1);color:#15803D;border:1px solid rgba(21,128,61,.25)}.chip.bad{background:rgba(234,88,12,.1);color:#B45309;border:1px solid rgba(234,88,12,.3)}.drv-hint{font-size:11px;font-weight:600;margin:-2px 0 8px;min-height:14px}.drv-hint.ok{color:#15803D}.drv-hint.bad{color:#B45309}.drv-hint.idle{color:#6B7280}.notice{display:flex;gap:8px;align-items:flex-start;background:#FFF7E6;border:1px solid #F5D9A6;color:#9A5B00;border-radius:8px;padding:9px 10px;font-size:12px;font-weight:600;margin-bottom:10px}.notice span{flex:1}.notice button{background:none;border:0;color:#9A5B00;cursor:pointer;font-size:14px}</style>
 </head>
 <body>
 
@@ -261,7 +261,7 @@ header{height:58px;background:#fff;box-shadow:0 1px 3px rgba(17,24,39,.08);borde
         <div class="new-trip" style="background:rgba(201,162,39,0.05);border:1px solid rgba(201,162,39,0.15);border-radius:8px;padding:10px;margin-bottom:10px">
           <div style="font-size:10px;color:var(--wn);font-weight:700;margin-bottom:8px;letter-spacing:1px">+ BUAT TRIP BARU</div>
           <input id="tr-route"  placeholder="Nama rute (cth: Bandung → Jakarta)">
-          <input id="tr-driver" list="drvList" placeholder="Nama driver (pilih dari daftar)" autocomplete="off"><datalist id="drvList"></datalist>
+          <input id="tr-driver" list="drvList" placeholder="Nama driver (pilih dari daftar)" autocomplete="off"><datalist id="drvList"></datalist><div id="drvHint" class="drv-hint idle"></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
             <input id="tr-origin" placeholder="Terminal asal">
             <input id="tr-dest"   placeholder="Terminal tujuan">
@@ -273,7 +273,7 @@ header{height:58px;background:#fff;box-shadow:0 1px 3px rgba(17,24,39,.08);borde
           <button onclick="createTrip()" style="width:100%;margin-top:6px;padding:9px;background:#DCA638;border:none;border-radius:6px;color:#000;font-size:12px;font-weight:800;cursor:pointer;font-family:inherit">🎫 BUAT TRIP & GENERATE LINK</button>
         </div>
 
-        <div id="tripList"><div class="no-data">Belum ada trip aktif</div></div>
+        <div id="tripNotice"></div><div id="tripList"><div class="no-data">Belum ada trip aktif</div></div>
       </div>
     </div>
 
@@ -620,7 +620,8 @@ function createTrip(){
     tripsData.unshift(t);renderTrips();
     ['tr-route','tr-driver','tr-origin','tr-dest','tr-dlat','tr-dlng'].forEach(function(id){document.getElementById(id).value='';});
     if(navigator.clipboard)navigator.clipboard.writeText(t.shareUrl).catch(function(){});
-    toast('Trip dibuat','Kode '+t.code+' - link tampil di daftar & sudah disalin','gr');
+    if(t.warning){showTripNotice('Trip '+t.code+' dibuat, tetapi '+t.warning);toast('Peringatan driver',t.warning,'al');}
+    else{showTripNotice('');toast('Trip dibuat','Kode '+t.code+' - link tampil di daftar & sudah disalin','gr');}
   }).catch(function(e){toast('Gagal membuat trip',e.message,'rd');});
 }
 function loadTrips(){api('/api/trips').then(function(d){if(Array.isArray(d)){tripsData=d;renderTrips();}}).catch(function(){});}
@@ -632,6 +633,7 @@ function renderTrips(){
     return '<div class="trip-card"><div class="tc-top"><div><div class="tc-code">'+escH(t.code)+'</div><div class="tc-route">'+escH(t.routeName)+'</div></div>'
     +'<span class="'+(on?'pill-active':'pill-arrived')+'">'+(on?'AKTIF':'TIBA')+'</span></div>'
     +'<div class="tc-info">'+escH(t.origin)+' &rarr; '+escH(t.destination)+'<br>Driver: '+escH(t.driverId)+' &middot; '+(t.viewers||0)+' pemantau</div>'
+    +(on?'<div style="margin:0 0 4px">'+chipHtml(t)+'</div>':'')
     +'<input class="link-box" readonly value="'+escH(t.shareUrl)+'" onclick="this.select()">'
     +'<div class="tc-actions"><button class="tc-btn share" onclick="copyLink(\''+escH(t.shareUrl)+'\')">Salin link penumpang</button>'
     +'<button class="tc-btn pool" onclick="copyLink(\''+escH(SERVER+'/pool/'+t.code)+'\')">Salin link pool</button>'
@@ -699,6 +701,25 @@ function clean(x){return String(x==null?'':x).replace(/[<>"'`&]/g,'').slice(0,60
  l.style.cssText='position:absolute;left:10px;bottom:10px;z-index:800;background:#fff;border:1px solid #E3E8F0;border-radius:8px;padding:7px 10px;font-size:11px;color:#4B5563;box-shadow:0 1px 4px rgba(17,24,39,.15);line-height:1.7';
  l.innerHTML=[['#15803D','Bergerak'],['#142752','Berhenti'],['#EA580C','Kecepatan > 80 km/jam']].map(function(x){return '<div><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+x[0]+';margin-right:6px"></span>'+x[1]+'</div>';}).join('');
  m.appendChild(l);})();
+
+// ══ Penanda & peringatan kecocokan driver ══
+function normN(x){return clean(x).trim().toLowerCase();}
+function driverOnline(name){var n=normN(name);if(!n)return false;return Object.keys(drivers).some(function(k){return n===normN(drivers[k].name)||n===normN(drivers[k].id);});}
+function connectedNames(){var n={};Object.keys(drivers).forEach(function(k){n[drivers[k].name]=1;});return Object.keys(n);}
+function chipHtml(t){var ok=driverOnline(t.driverId);return '<span class="chip '+(ok?'ok':'bad')+'" id="chip-'+escH(t.code)+'">'+(ok?'Driver terhubung':'Driver belum terhubung / nama tidak cocok')+'</span>';}
+function updateTripChips(){tripsData.forEach(function(t){var el=document.getElementById('chip-'+t.code);if(!el||t.status!=='active')return;var ok=driverOnline(t.driverId);el.className='chip '+(ok?'ok':'bad');el.textContent=ok?'Driver terhubung':'Driver belum terhubung / nama tidak cocok';});}
+function showTripNotice(msg){var el=document.getElementById('tripNotice');if(!el)return;if(!msg){el.innerHTML='';return;}
+  el.innerHTML='<div class="notice"><span></span><button type="button" onclick="showTripNotice(\'\')">&#10005;</button></div>';el.querySelector('span').textContent=msg;}
+function updateDrvHint(){
+  var inp=document.getElementById('tr-driver'),h=document.getElementById('drvHint');if(!inp||!h)return;
+  var list=connectedNames(),v=inp.value.trim(),lst=list.length?list.join(', '):'(belum ada)';
+  if(!v){h.className='drv-hint idle';h.textContent='Driver terhubung saat ini: '+lst;return;}
+  if(driverOnline(v)){h.className='drv-hint ok';h.textContent='\u2713 Driver terhubung \u2014 posisi akan tampil di halaman penumpang';}
+  else{h.className='drv-hint bad';h.textContent='\u2717 Tidak ada driver bernama "'+v+'". Terhubung: '+lst;}
+}
+document.getElementById('tr-driver').addEventListener('input',updateDrvHint);
+setInterval(function(){updateDrvHint();updateTripChips();},3000);
+updateDrvHint();
 </script>
 </body>
 </html>
